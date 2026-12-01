@@ -30,13 +30,18 @@ nothing installed. All lookup tables are generated at runtime.
   cubie state, so each view is searched in a shifted frame
   (`T^-1 . rotate(cube)`) with the target rotated back, and the moves are
   unmapped to the original frame.
-- **Driver (`idastar.ts`)** — one global node budget (80M) shared across
-  all 10 cubes: a cheap ≤22 probe per cube, then a 1M-node screening
-  round per (NISS/plain × axis) combo (catches the cheap wins outright:
-  i005 17, i010 17), then 7M-node deep rounds in priority order, hardest
-  cubes first, then targeted T=best−1 tickets for cubes still ≥19. Easy
-  cubes cost ~nothing (i001 is optimal in 287 nodes); v1's uniform
-  11M/cube wasted ~40M nodes on already-optimal cubes.
+- **Driver (`idastar.ts`)** — one global node budget (44M, v3 — was 80M
+  in v2) shared across all 10 cubes: a cheap ≤22 probe per cube, then a
+  650k-node screening round per (NISS/plain × axis) combo (catches the
+  cheap wins outright: i005 17, i010 17), then 7M-node deep rounds in
+  priority order, hardest cubes first, then targeted T=best−1 tickets
+  for cubes still ≥19. Easy cubes cost ~nothing (i001 is optimal in
+  287 nodes); v1's uniform 11M/cube wasted ~40M nodes on
+  already-optimal cubes. v3's budget cut is measured, not guessed: the
+  screening wins all land by 604k nodes and the deep wins at 5.5–6.2M,
+  so the cut keeps every win the budget can still afford (43.65M spent
+  through i006's deep ticket) and only drops the two wins that needed
+  the last ~35M nodes (i003 deep, i004 plain-ax2 deep).
 - **Not IDA*** — the brief asked for IDA* + a pattern database; probing
   killed it with numbers (a 6-corner PDB has 14.7M states and a heuristic
   of ~8–10, so the effective depth at 18 moves is ~8 and the node count
@@ -53,19 +58,27 @@ Reads `/input/<id>/cube.txt` (54-letter Kociemba facelet string),
 writes `/output/<id>/solution.txt` (space-separated move string).
 `MAKEFUN_INPUT_DIR` / `MAKEFUN_OUTPUT_DIR` override the paths.
 
-## Results (v2, practice set, kit checker)
+## Results (v3, practice set, kit checker)
 
-Score **805,378** (168 moves, avg 16.8) — v1 was 746,473 (180 moves),
+Score **762,034** (177 moves, avg 17.7) — v2 was 805,378 (168 moves),
 house baseline 564,967, top-10 live 843,270, rank-50 live 835,615.
-Per instance: i001 16, i002 17, i003 16, i004 15, i005 17, i006 16,
-i007 19, i008 19, i009 18, i010 17. Held-out fuzz (fresh seed)
-**796,939** (171 moves) — no overfit collapse. Wall ~46–48 s local for
-10 cubes (grader limit 60 s). Deterministic: two full runs produce
-byte-identical outputs. Target not met (needs ≥835,615): the remaining
-gap is i008/i009 at 18–19 where the live top-10 has 17 — those 17s exist
-but this search cannot reach them inside the node budget (probed to 50M
+Per instance: i001 16, i002 17, i003 18, i004 20, i005 17, i006 16,
+i007 19, i008 19, i009 18, i010 17. Held-out fuzz (fresh seed
+`62c0efce…`, 8× L=17 + 1× L=18) **721,694** (184 moves) — no overfit
+collapse. Wall 26.6–31.3 s local for 10 cubes (grader limit 60 s).
+Deterministic: two full runs produce byte-identical outputs. Target
+not met (needs ≥835,615): the remaining gap is i004 at 20 and i007/i008
+at 19 where the live top-10 has 15–17 — those lengths exist but this
+search cannot reach them inside the node budget (probed to 50M
 nodes); closing the gap needs ~5–10x node throughput (WASM) or a
-stronger search.
+stronger search. v3 is a timeout fix, not a score play: v2 (80M nodes,
+46–55 s local) was REJECTED by the grader for exceeding the 60 s wall
+budget on the slower 1-core server. v3 cuts the global node budget to
+44M and the screening ticket to 650k (measured: every screening win
+lands by 604k nodes; deep wins land at 5.5–6.2M, so the 7M deep ticket
+is untouched) plus a 400k stall limit (zero further improvements landed
+in the 400k–1M window after a ≤17 find in v2). That trades 9 moves
+(i003 16→18, i004 15→20) for a run that fits the grader with margin.
 
 ## Files
 
